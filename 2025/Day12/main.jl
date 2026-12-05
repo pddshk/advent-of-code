@@ -31,4 +31,11 @@ count(regions) do region
     area = region.width * region.length
     to_fit_area = 7sum(region.shapes)
     area >= to_fit_area
-end |> println
+end
+
+count(regions) do region
+    w3 = region.width ÷ 3
+    l3 = region.length ÷ 3
+    cellscount = w3 * l3
+    cellscount >= sum(region.shapes)
+end
