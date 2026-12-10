@@ -59,52 +59,6 @@ part1(mazes) = prod(first∘BFS, mazes)
 
 println(part1(mazes))
 
-# function part2(mazes)
-#     cost_maps = map(mazes) do maze
-#         last(BFS(maze; early_exit=false))
-#     end
-#     prod(zip(mazes, cost_maps)) do (maze, cost_map)
-#         buddies = Tuple(findall(==('@'), maze))
-#         targets = Tuple(findall(==('S'), maze))
-#         visited = Set((buddies,))
-#         res = 0
-#         function newbuddies(maze, buddies, dir)
-#             map(buddies) do buddy
-#                 maze[buddy+dir] == '#' ? buddy : buddy + dir
-#             end
-#         end
-#         while any(buddy != target for (buddy, target) in zip(buddies, targets))
-#             # @info "step $(res+1)"
-#             # display(visited)
-#             # display(maze)
-#
-#             setindex!.(Ref(maze), '.', buddies)
-#
-#             dir = argmin(dirs) do dir
-#                 newbuddies(maze, buddies, dir) in visited && return typemax(Int)
-#                 sum(cost_map[buddy+dir] for buddy in buddies)
-#             end
-#             buddies = newbuddies(maze, buddies, dir)
-#             buddies in visited && error("Local minimum found at $buddies after $res steps")
-#             # @info "dir $(dir)"
-#             push!(visited, buddies)
-#
-#             setindex!.(Ref(maze), '@', buddies)
-#
-#             # readline()
-#             res += 1
-#             if res > 1000
-#                 println(length(visited))
-#             end
-#             if res > 1001
-#                 println(length(visited))
-#                 error("Max iteration")
-#             end
-#         end
-#         return res
-#     end
-# end
-
 function A_star(maze, cost_map)
     N = count(==('@'), maze)
     return A_star(maze, cost_map, Val(N))
@@ -120,9 +74,11 @@ function A_star(maze, cost_map, n::Val{N}) where N
             maze[buddy+dir] == '#' ? buddy : buddy + dir
         end
     end
-    q = PriorityQueue{typeof(buddies),Int}()
+    q = PriorityQueue{typeof(buddies),Tuple{Int,Int,Int}}()
     function cost_fun(cost_map, buddies, visited)
-        visited[buddies] + maximum(cost_map[buddy] for buddy in buddies)
+        f = visited[buddies]
+        g = maximum(cost_map[buddy] for buddy in buddies)
+        return f + g, g, f
     end
     function enq_cost!(q, buddies)
         q[buddies] = cost_fun(cost_map, buddies, visited)
@@ -134,7 +90,7 @@ function A_star(maze, cost_map, n::Val{N}) where N
         for dir in dirs
             nextbuddies = move_buddies(maze, buddies, dir)
             newcost = visited[buddies] + 1
-            haskey(visited, nextbuddies) && visited[nextbuddies] <= newcost && continue
+            get(visited, nextbuddies, typemax(Int)) <= newcost && continue
             visited[nextbuddies] = newcost
             enq_cost!(q, nextbuddies)
         end
