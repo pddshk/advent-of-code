@@ -79,37 +79,38 @@ function push_doms!(doms, doms_types, dom::StepRange, instruction::Instruction)
     end
 end
 
-function rev_exec!(target, acc::StepRange, instruction::Instruction)
+function rev_exec!(target, acc::StepRange, instruction::Instruction, doms_types)
     dom1 = rev_exec_continuous(acc, instruction, true)
     if instruction.condtype == none_
         push!(target, dom1)
         return
     end
-    doms_types = Bool[]
-    sizehint!(doms_types, 4)
     push_doms!(target, doms_types, dom1, instruction)
     push_doms!(target, doms_types, acc, instruction)
     ndoms = length(doms_types)
-    target[(end-ndoms+1):end] .= rev_exec_continuous.(intersect.(exec_continuous.(target[(end-ndoms+1):end], instruction), Ref(acc)), instruction, doms_types)
+    for i in 1:ndoms
+        ti = i + length(target) - ndoms
+        target[ti] = rev_exec_continuous(intersect(exec_continuous(target[ti], instruction), acc), instruction, doms_types[i])
+    end
     nothing
 end
 
-function domain!(res, instruction::Instruction, acc::Vector{StepRange{T,Int}}) where T
+function domain!(res, instruction::Instruction, acc::Vector{StepRange{T,Int}}, doms_types) where T
     for interval in acc
-        rev_exec!(res, interval, instruction)
+        empty!(doms_types)
+        rev_exec!(res, interval, instruction, doms_types)
     end
     filter!(!isempty, res)
     sort!(res; by=first)
-    to_delete = falses(length(res))
     for i in 2:length(res)
         prev = res[i-1]
         next = res[i]
         if next.start - 1 <= prev.stop
             res[i] = min(prev.start, next.start):max(prev.stop, next.stop)
-            to_delete[i-1] = true
+            res[i-1] = 1:0
         end
     end
-    deleteat!(res, to_delete)
+    filter!(!isempty, res)
     res
 end
 
@@ -118,14 +119,14 @@ function part2(instructions; init=[2026:1:2026])
     res2 = StepRange{Int,Int}[]
     sizehint!(res1, 90000)
     sizehint!(res2, 90000)
+    doms_types = Bool[]
+    sizehint!(doms_types, 4)
     for instruction in reverse(instructions)
         empty!(res2)
-        domain!(res2, instruction, res1)
+        domain!(res2, instruction, res1, doms_types)
         res1, res2 = res2, res1
     end
     sum(length, res1)
-
-    # sum(length, foldr(domain, instructions; init=init))
 end
 
 println(part2(instructions))
